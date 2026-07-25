@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dual Timer">
+    <meta name="description" content="Secure dual-user screen time tracker for shared devices">
+    <title>Dual User Time Tracker</title>
+
+    <style>
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --surface-elevated: #1c2333;
+            --border: #30363d;
+            --border-active: #484f58;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-a: #58a6ff;
+            --accent-a-glow: rgba(88, 166, 255, 0.35);
+            --accent-a-bg: rgba(88, 166, 255, 0.08);
+            --accent-b: #f0883e;
+            --accent-b-glow: rgba(240, 136, 62, 0.35);
+            --accent-b-bg: rgba(240, 136, 62, 0.08);
+            --danger: #f85149;
+            --danger-hover: #ff6b63;
+            --success: #3fb950;
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 20px;
+            --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', 'Menlo', monospace;
+            --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+            --tap-min: 48px;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            height: 100%;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            min-height: 100%;
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            user-select: none;
+            -webkit-user-select: none;
+            background-image:
+                radial-gradient(ellipse at 20% 20%, rgba(88, 166, 255, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 70%, rgba(240, 136, 62, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.015) 0%, transparent 80%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 520px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ── Header ─────────────────────── */
+        .header {
+            text-align: center;
+            padding: 4px 0;
+        }
+        .header-icon {
+            font-size: 2rem;
+            margin-bottom: 2px;
+            display: block;
+            letter-spacing: 2px;
+        }
+        .header h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+        .header .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+
+        /* ── Cards Grid ────────────────── */
+        .cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        @media (max-width: 420px) {
+            .cards {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+        }
+
+        /* ── Card ──────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px 16px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: border-color var(--transition-smooth), box-shadow var(--transition-smooth), transform var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+            cursor: default;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            opacity: 0;
+            transition: opacity var(--transition-smooth);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .card.user-a {
+            --accent: var(--accent-a);
+            --accent-glow: var(--accent-a-glow);
+            --accent-bg: var(--accent-a-bg);
+        }
+        .card.user-b {
+            --accent: var(--accent-b);
+            --accent-glow: var(--accent-b-glow);
+            --accent-bg: var(--accent-b-bg);
+        }
+
+        /* Active card styling */
+        .card.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 24px var(--accent-glow), 0 0 60px rgba(0, 0, 0, 0.3);
+            transform: translateY(-2px);
+            background: var(--surface-elevated);
+        }
+        .card.active::before {
+            opacity: 1;
+            background: var(--accent-bg);
+        }
+
+        /* Card content z-ordering */
+        .card>* {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Avatar */
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: -0.5px;
+            flex-shrink: 0;
+            transition: background var(--transition-smooth), box-shadow var(--transition-smooth);
+        }
+        .user-a .avatar {
+            background: rgba(88, 166, 255, 0.18);
+            color: var(--accent-a);
+        }
+        .user-b .avatar {
+            background: rgba(240, 136, 62, 0.18);
+            color: var(--accent-b);
+        }
+        .card.active .avatar {
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        /* Label */
+        .card-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-secondary);
+            transition: color var(--transition-smooth);
+        }
+        .card.active .card-label {
+            color: var(--accent);
+        }
+
+        /* Timer display */
+        .timer-display {
+            font-family: var(--font-mono);
+            font-size: 2.6rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--text-primary);
+            line-height: 1;
+            transition: color var(--transition-smooth);
+            text-align: center;
+            word-break: keep-all;
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+        }
+        .card.active .timer-display {
+            color: #fff;
+            text-shadow: 0 0 20px var(--accent-glow);
+        }
+        .timer-unit {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            letter-spacing: 0;
+            margin: 0 1px;
+            transition: color var(--transition-smooth);
+        }
+        .card.active .timer-unit {
+            color: var(--text-secondary);
+        }
+
+        /* Tamper warning */
+        .tamper-badge {
+            display: none;
+            font-size: 0.7rem;
+            color: var(--danger);
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            align-items: center;
+            gap: 4px;
+            animation: pulse-warn 2s infinite;
+        }
+        .tamper-badge.visible {
+            display: flex;
+        }
+        @keyframes pulse-warn {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.45;
+            }
+        }
+
+        /* Buttons row */
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* Primary toggle button */
+        .btn-toggle {
+            min-width: var(--tap-min);
+            min-height: var(--tap-min);
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            background: var(--surface);
+            color: var(--text-primary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition-fast);
+            position: relative;
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+        }
+        .btn-toggle:active {
+            transform: scale(0.92);
+            transition: transform 80ms ease-out;
+        }
+        .btn-toggle.play-btn {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-bg);
+        }
+        .btn-toggle.pause-btn {
+            border-color: var(--accent);
+            color: #fff;
+            background: var(--accent);
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+        .btn-toggle.play-btn:hover {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 0 12px var(--accent-glow);
+        }
+        .btn-toggle.pause-btn:hover {
+            box-shadow: 0 0 22px var(--accent-glow);
+        }
+        @media (hover: none) {
+            .btn-toggle.play-btn:hover {
+                background: var(--accent-bg);
+                color: var(--accent);
+                box-shadow: none;
+            }
+            .btn-toggle.pause-btn:hover {
+                box-shadow: 0 0 16px var(--accent-glow);
+            }
+        }
+
+        /* Reset button */
+        .btn-reset {
+            min-width: 38px;
+            min-height: 38px;
+            border-radius: 50%;
+            border: 1.5px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition-fast);
+            flex-shrink: 0;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-reset:active {
+            transform: scale(0.88);
+            transition: transform 80ms ease-out;
+        }
+        .btn-reset:hover {
+            color: var(--danger);
+            border-color: rgba(248, 81, 73, 0.4);
+            background: rgba(248, 81, 73, 0.06);
+        }
+        @media (hover: none) {
+            .btn-reset:hover {
+                color: var(--text-muted);
+                border-color: transparent;
+                background: transparent;
+            }
+        }
+
+        /* ── Active indicator dot ──────── */
+        .active-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: all var(--transition-smooth);
+            flex-shrink: 0;
+        }
+        .card.active .active-dot {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+            animation: dot-pulse 1.4s infinite;
+        }
+        @keyframes dot-pulse {
+            0%,
+            100% {
+                box-shadow: 0 0 6px var(--accent-glow);
+            }
+            50% {
+                box-shadow: 0 0 16px var(--accent-glow), 0 0 28px var(--accent-glow);
+            }
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            letter-spacing: 0.3px;
+            font-weight: 500;
+            min-height: 18px;
+            transition: color var(--transition-smooth);
+        }
+        .card.active .status-row {
+            color: var(--accent);
+        }
+
+        /* ── Modal Overlay ────────────── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity var(--transition-smooth);
+        }
+        .modal-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background: var(--surface-elevated);
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px 20px 20px;
+            width: 100%;
+            max-width: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            transform: translateY(12px);
+            transition: transform var(--transition-smooth);
+        }
+        .modal-overlay.open .modal {
+            transform: translateY(0);
+        }
+        .modal h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: -0.2px;
+        }
+        .modal .modal-icon {
+            text-align: center;
+            font-size: 2rem;
+        }
+        .modal input[type="password"] {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-family: var(--font-mono);
+            letter-spacing: 2px;
+            text-align: center;
+            outline: none;
+            transition: border-color var(--transition-fast);
+            -webkit-text-security: disc;
+        }
+        .modal input[type="password"]:focus {
+            border-color: var(--accent-a);
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1);
+        }
+        .modal input[type="password"].error {
+            border-color: var(--danger);
+            animation: shake 0.4s ease;
+        }
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            20% {
+                transform: translateX(-6px);
+            }
+            40% {
+                transform: translateX(6px);
+            }
+            60% {
+                transform: translateX(-4px);
+            }
+            80% {
+                transform: translateX(4px);
+            }
+        }
+        .modal .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .modal button {
+            min-width: 80px;
+            min-height: 42px;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 0.9rem;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            border: none;
+            transition: all var(--transition-fast);
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+            padding: 0 18px;
+        }
+        .modal button:active {
+            transform: scale(0.94);
+            transition: transform 80ms ease-out;
+        }
+        .modal .btn-primary {
+            background: var(--accent-a);
+            color: #fff;
+        }
+        .modal .btn-primary:hover {
+            filter: brightness(1.15);
+        }
+        .modal .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1.5px solid var(--border);
+        }
+        .modal .btn-secondary:hover {
+            border-color: var(--text-muted);
+            color: var(--text-primary);
+        }
+        .modal .btn-danger {
+            background: var(--danger);
+            color: #fff;
+        }
+        .modal .btn-danger:hover {
+            background: var(--danger-hover);
+        }
+        .modal .error-msg {
+            color: var(--danger);
+            font-size: 0.78rem;
+            text-align: center;
+            min-height: 18px;
+            font-weight: 500;
+        }
+        .modal .hint {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+        .modal .pin-strength {
+            height: 3px;
+            border-radius: 2px;
+            background: var(--border);
+            overflow: hidden;
+            transition: all var(--transition-fast);
+        }
+        .modal .pin-strength-fill {
+            height: 100%;
+            border-radius: inherit;
+            transition: width var(--transition-fast), background var(--transition-fast);
+        }
+
+        /* ── Toast ─────────────────────── */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            color: var(--text-primary);
+            z-index: 200;
+            pointer-events: none;
+            opacity: 0;
+            transition: all var(--transition-smooth);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.warn {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <span class="header-icon">⏱️</span>
+            <h1>Dual Time Tracker</h1>
+            <p class="subtitle">Secure local tracking for two users</p>
+        </header>
+
+        <!-- User Cards -->
+        <div class="cards">
+            <!-- User A -->
+            <div class="card user-a" id="cardA">
+                <div class="avatar">A</div>
+                <span class="card-label">User Alpha</span>
+                <div class="timer-display" id="displayA">
+                    <span id="hoursA">00</span><span class="timer-unit">h</span>
+                    <span id="minsA">00</span><span class="timer-unit">m</span>
+                    <span id="secsA">00</span><span class="timer-unit">s</span>
+                </div>
+                <span class="tamper-badge" id="tamperBadgeA">⚠ Tampered</span>
+                <div class="status-row">
+                    <span class="active-dot" id="dotA"></span>
+                    <span id="statusA">Paused</span>
+                </div>
+                <div class="btn-row">
+                    <button class="btn-toggle play-btn" id="toggleA" aria-label="Start User A" title="Start / Pause">▶</button>
+                    <button class="btn-reset" id="resetA" aria-label="Reset User A time" title="Reset Time (PIN required)">🔒</button>
+                </div>
+            </div>
+
+            <!-- User B -->
+            <div class="card user-b" id="cardB">
+                <div class="avatar">B</div>
+                <span class="card-label">User Beta</span>
+                <div class="timer-display" id="displayB">
+                    <span id="hoursB">00</span><span class="timer-unit">h</span>
+                    <span id="minsB">00</span><span class="timer-unit">m</span>
+                    <span id="secsB">00</span><span class="timer-unit">s</span>
+                </div>
+                <span class="tamper-badge" id="tamperBadgeB">⚠ Tampered</span>
+                <div class="status-row">
+                    <span class="active-dot" id="dotB"></span>
+                    <span id="statusB">Paused</span>
+                </div>
+                <div class="btn-row">
+                    <button class="btn-toggle play-btn" id="toggleB" aria-label="Start User B" title="Start / Pause">▶</button>
+                    <button class="btn-reset" id="resetB" aria-label="Reset User B time" title="Reset Time (PIN required)">🔒</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PIN Modal -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" id="modal">
+            <span class="modal-icon" id="modalIcon">🔐</span>
+            <h3 id="modalTitle">Verify PIN</h3>
+            <input type="password" id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Enter PIN" autocomplete="off">
+            <div class="pin-strength" id="pinStrength" style="display:none;">
+                <div class="pin-strength-fill" id="pinStrengthFill"></div>
+            </div>
+            <p class="error-msg" id="modalError"></p>
+            <p class="hint" id="modalHint"></p>
+            <div class="btn-group" id="modalButtons">
+                <button class="btn-secondary" id="modalCancel">Cancel</button>
+                <button class="btn-primary" id="modalConfirm">Confirm</button>
+            </div>
+            <button class="btn-secondary" id="modalChangePin" style="display:none; align-self:center; font-size:0.75rem; min-height:32px; padding:0 12px;">
+                Change PIN
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            // ──────────────────────────────────────
+            // Constants & DOM refs
+            // ──────────────────────────────────────
+            const STORAGE_PREFIX = 'dualTracker_';
+            const STATIC_PEPPER = 'dt_sep_2024_v2'; // Obfuscation constant (not truly secret)
+
+            const USER_A = 'userA';
+            const USER_B = 'userB';
+
+            // DOM elements
+            const cardA = document.getElementById('cardA');
+            const cardB = document.getElementById('cardB');
+            const toggleA = document.getElementById('toggleA');
+            const toggleB = document.getElementById('toggleB');
+            const resetA = document.getElementById('resetA');
+            const resetB = document.getElementById('resetB');
+            const statusA = document.getElementById('statusA');
+            const statusB = document.getElementById('statusB');
+            const dotA = document.getElementById('dotA');
+            const dotB = document.getElementById('dotB');
+            const tamperBadgeA = document.getElementById('tamperBadgeA');
+            const tamperBadgeB = document.getElementById('tamperBadgeB');
+
+            // Display spans
+            const displayRefs = {
+                [USER_A]: {
+                    hours: document.getElementById('hoursA'),
+                    mins: document.getElementById('minsA'),
+                    secs: document.getElementById('secsA'),
+                    tamperBadge: tamperBadgeA,
+                },
+                [USER_B]: {
+                    hours: document.getElementById('hoursB'),
+                    mins: document.getElementById('minsB'),
+                    secs: document.getElementById('secsB'),
+                    tamperBadge: tamperBadgeB,
+                },
+            };
+
+            // Modal
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modal = document.getElementById('modal');
+            const modalIcon = document.getElementById('modalIcon');
+            const modalTitle = document.getElementById('modalTitle');
+            const pinInput = document.getElementById('pinInput');
+            const pinStrength = document.getElementById('pinStrength');
+            const pinStrengthFill = document.getElementById('pinStrengthFill');
+            const modalError = document.getElementById('modalError');
+            const modalHint = document.getElementById('modalHint');
+            const modalButtons = document.getElementById('modalButtons');
+            const modalCancel = document.getElementById('modalCancel');
+            const modalConfirm = document.getElementById('modalConfirm');
+            const modalChangePin = document.getElementById('modalChangePin');
+            const toast = document.getElementById('toast');
+
+            // ──────────────────────────────────────
+            // State
+            // ──────────────────────────────────────
+            let activeUser = null; // 'userA' | 'userB' | null
+            let tickInterval = null;
+            let modalState = null; // { user, mode: 'verify'|'create'|'change', step: 'enter'|'confirm'|'old', oldPinHash?: string, newPin?: string }
+            let toastTimeout = null;
+
+            // In-memory cache of stored data
+            let userData = {
+                [USER_A]: { seconds: 0, pinHash: null, salt: null, tampered: false, checksum: null },
+                [USER_B]: { seconds: 0, pinHash: null, salt: null, tampered: false, checksum: null },
+            };
+
+            // ──────────────────────────────────────
+            // Crypto / Hashing helpers
+            // ──────────────────────────────────────
+            function generateSalt() {
+                const arr = new Uint8Array(16);
+                crypto.getRandomValues(arr);
+                return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            function hashPin(pin, salt) {
+                // Combine salt + pin + static pepper, then base64 encode
+                const input = `${salt}:${pin}:${STATIC_PEPPER}`;
+                // Use btoa with a simple iterative stretch
+                let hash = btoa(input);
+                for (let i = 0; i < 5; i++) {
+                    hash = btoa(hash + salt);
+                }
+                return hash;
+            }
+
+            function computeChecksum(seconds, salt, pinHash) {
+                const effectiveKey = pinHash || 'unsigned_default';
+                return btoa(`${seconds}|${salt}|${effectiveKey}|${STATIC_PEPPER}`);
+            }
+
+            // ──────────────────────────────────────
+            // LocalStorage persistence
+            // ──────────────────────────────────────
+            function getStorageKey(user, field) {
+                return `${STORAGE_PREFIX}${user}_${field}`;
+            }
+
+            function saveUserData(user) {
+                const data = userData[user];
+                const checksum = computeChecksum(data.seconds, data.salt, data.pinHash);
+                data.checksum = checksum;
+                try {
+                    localStorage.setItem(getStorageKey(user, 'seconds'), String(data.seconds));
+                    localStorage.setItem(getStorageKey(user, 'checksum'), checksum);
+                    if (data.salt) localStorage.setItem(getStorageKey(user, 'salt'), data.salt);
+                    if (data.pinHash) localStorage.setItem(getStorageKey(user, 'pinHash'), data.pinHash);
+                } catch (e) {
+                    showToast('Storage full. Please clear some data.', true);
+                }
+            }
+
+            function loadUserData(user) {
+                try {
+                    const secondsRaw = localStorage.getItem(getStorageKey(user, 'seconds'));
+                    const checksumStored = localStorage.getItem(getStorageKey(user, 'checksum'));
+                    const salt = localStorage.getItem(getStorageKey(user, 'salt')) || null;
+                    const pinHash = localStorage.getItem(getStorageKey(user, 'pinHash')) || null;
+
+                    if (secondsRaw === null) {
+                        // Fresh state
+                        userData[user] = { seconds: 0, pinHash: null, salt: null, tampered: false, checksum: null };
+                        return;
+                    }
+
+                    const seconds = parseInt(secondsRaw, 10);
+                    if (isNaN(seconds) || seconds < 0) {
+                        userData[user] = { seconds: 0, pinHash: null, salt: null, tampered: true, checksum: null };
+                        return;
+                    }
+
+                    // Verify checksum if we have stored data
+                    const effectiveKey = pinHash || 'unsigned_default';
+                    const expectedChecksum = computeChecksum(seconds, salt, pinHash);
+                    const tampered = (checksumStored !== null && checksumStored !== expectedChecksum);
+
+                    userData[user] = {
+                        seconds,
+                        pinHash,
+                        salt,
+                        tampered,
+                        checksum: checksumStored,
+                    };
+                } catch (e) {
+                    userData[user] = { seconds: 0, pinHash: null, salt: null, tampered: true, checksum: null };
+                }
+            }
+
+            function loadAllData() {
+                loadUserData(USER_A);
+                loadUserData(USER_B);
+            }
+
+            function saveAllData() {
+                saveUserData(USER_A);
+                saveUserData(USER_B);
+            }
+
+            // ──────────────────────────────────────
+            // Display formatting
+            // ──────────────────────────────────────
+            function formatTime(totalSeconds) {
+                const hrs = Math.floor(totalSeconds / 3600);
+                const mins = Math.floor((totalSeconds % 3600) / 60);
+                const secs = totalSeconds % 60;
+                return {
+                    hours: String(hrs).padStart(2, '0'),
+                    mins: String(mins).padStart(2, '0'),
+                    secs: String(secs).padStart(2, '0'),
+                };
+            }
+
+            function updateDisplay(user) {
+                const data = userData[user];
+                const refs = displayRefs[user];
+                const formatted = formatTime(data.seconds);
+                refs.hours.textContent = formatted.hours;
+                refs.mins.textContent = formatted.mins;
+                refs.secs.textContent = formatted.secs;
+                // Tamper badge
+                if (data.tampered) {
+                    refs.tamperBadge.classList.add('visible');
+                } else {
+                    refs.tamperBadge.classList.remove('visible');
+                }
+            }
+
+            function updateAllDisplays() {
+                updateDisplay(USER_A);
+                updateDisplay(USER_B);
+            }
+
+            // ──────────────────────────────────────
+            // Active user management
+            // ──────────────────────────────────────
+            function setActiveUser(user) {
+                if (activeUser === user) return;
+                // Finalize any pending tick for the current active user
+                finalizeTick();
+                activeUser = user;
+                updateCardStates();
+                if (user) {
+                    startTickInterval();
+                    // Save which user is active to sessionStorage for visibility recovery
+                    sessionStorage.setItem('dualTracker_activeUser', user);
+                } else {
+                    stopTickInterval();
+                    sessionStorage.removeItem('dualTracker_activeUser');
+                }
+                saveAllData();
+            }
+
+            function finalizeTick() {
+                // All ticks are processed in the interval; this is a safety hook
+                // Currently the interval handles incrementing in real-time
+            }
+
+            function startTickInterval() {
+                stopTickInterval();
+                tickInterval = setInterval(() => {
+                    if (activeUser && !document.hidden) {
+                        userData[activeUser].seconds++;
+                        userData[activeUser].tampered = false; // Clear tamper flag on legitimate update
+                        updateDisplay(activeUser);
+                        // Save periodically (every tick for data safety)
+                        saveUserData(activeUser);
+                    }
+                }, 1000);
+            }
+
+            function stopTickInterval() {
+                if (tickInterval) {
+                    clearInterval(tickInterval);
+                    tickInterval = null;
+                }
+            }
+
+            function updateCardStates() {
+                // User A
+                if (activeUser === USER_A) {
+                    cardA.classList.add('active');
+                    toggleA.classList.remove('play-btn');
+                    toggleA.classList.add('pause-btn');
+                    toggleA.textContent = '⏸';
+                    toggleA.setAttribute('aria-label', 'Pause User A');
+                    statusA.textContent = 'Tracking';
+                } else {
+                    cardA.classList.remove('active');
+                    toggleA.classList.remove('pause-btn');
+                    toggleA.classList.add('play-btn');
+                    toggleA.textContent = '▶';
+                    toggleA.setAttribute('aria-label', 'Start User A');
+                    statusA.textContent = 'Paused';
+                }
+                // User B
+                if (activeUser === USER_B) {
+                    cardB.classList.add('active');
+                    toggleB.classList.remove('play-btn');
+                    toggleB.classList.add('pause-btn');
+                    toggleB.textContent = '⏸';
+                    toggleB.setAttribute('aria-label', 'Pause User B');
+                    statusB.textContent = 'Tracking';
+                } else {
+                    cardB.classList.remove('active');
+                    toggleB.classList.remove('pause-btn');
+                    toggleB.classList.add('play-btn');
+                    toggleB.textContent = '▶';
+                    toggleB.setAttribute('aria-label', 'Start User B');
+                    statusB.textContent = 'Paused';
+                }
+            }
+
+            // ──────────────────────────────────────
+            // Toggle & Reset handlers
+            // ──────────────────────────────────────
+            function handleToggle(user) {
+                if (activeUser === user) {
+                    // Pause this user
+                    setActiveUser(null);
+                } else {
+                    // Start this user (auto-pauses the other)
+                    setActiveUser(user);
+                }
+            }
+
+            function handleResetRequest(user) {
+                // Must pause the user first if they're active
+                if (activeUser === user) {
+                    setActiveUser(null);
+                }
+                const data = userData[user];
+                if (data.pinHash && data.salt) {
+                    // PIN exists — verify
+                    openModal(user, 'verify');
+                } else {
+                    // No PIN set — create one first
+                    openModal(user, 'create');
+                }
+            }
+
+            // ──────────────────────────────────────
+            // Modal logic
+            // ──────────────────────────────────────
+            function openModal(user, mode) {
+                modalState = { user, mode, step: 'enter', oldPinHash: null, newPin: null };
+                pinInput.value = '';
+                pinInput.classList.remove('error');
+                modalError.textContent = '';
+                pinStrength.style.display = 'none';
+                modalChangePin.style.display = 'none';
+                modalButtons.style.display = 'flex';
+                pinInput.focus();
+
+                const data = userData[user];
+                const userName = user === USER_A ? 'User Alpha' : 'User Beta';
+                const accentLabel = user === USER_A ? '🔵' : '🟠';
+
+                switch (mode) {
+                    case 'verify':
+                        modalIcon.textContent = '🔐';
+                        modalTitle.textContent = `${accentLabel} ${userName} — Verify PIN`;
+                        modalHint.textContent = 'Enter your PIN to reset the timer.';
+                        modalConfirm.textContent = 'Verify & Reset';
+                        modalConfirm.className = 'btn-danger';
+                        modalChangePin.style.display = 'block';
+                        modalChangePin.textContent = 'Change PIN';
+                        pinInput.placeholder = 'Enter your PIN';
+                        pinInput.maxLength = 8;
+                        break;
+                    case 'create':
+                        modalIcon.textContent = '🆕';
+                        modalTitle.textContent = `${accentLabel} ${userName} — Create PIN`;
+                        modalHint.textContent = 'Set a 4–8 digit PIN to protect your time.';
+                        modalConfirm.textContent = 'Set PIN';
+                        modalConfirm.className = 'btn-primary';
+                        modalChangePin.style.display = 'none';
+                        pinInput.placeholder = 'New PIN (4–8 digits)';
+                        pinInput.maxLength = 8;
+                        pinStrength.style.display = 'block';
+                        updatePinStrength('');
+                        break;
+                    case 'change':
+                        modalState.step = 'old';
+                        modalIcon.textContent = '🔄';
+                        modalTitle.textContent = `${accentLabel} ${userName} — Change PIN`;
+                        modalHint.textContent = 'Enter your current PIN first.';
+                        modalConfirm.textContent = 'Next';
+                        modalConfirm.className = 'btn-primary';
+                        modalChangePin.style.display = 'none';
+                        pinInput.placeholder = 'Current PIN';
+                        pinInput.maxLength = 8;
+                        pinStrength.style.display = 'none';
+                        break;
+                }
+                modalOverlay.classList.add('open');
+            }
+
+            function closeModal() {
+                modalOverlay.classList.remove('open');
+                modalState = null;
+                pinInput.value = '';
+                pinInput.classList.remove('error');
+                modalError.textContent = '';
+                pinStrength.style.display = 'none';
+            }
+
+            function updatePinStrength(pin) {
+                const len = pin.length;
+                let width = 0;
+                let color = '#f85149';
+                if (len >= 8) { width = 100;
+                    color = '#3fb950'; } else if (len >= 6) { width = 75;
+                    color = '#3fb950'; } else if (len >= 4) { width = 50;
+                    color = '#f0883e'; } else if (len >= 2) { width = 25;
+                    color = '#f85149'; } else { width = 8;
+                    color = '#f85149'; }
+                pinStrengthFill.style.width = width + '%';
+                pinStrengthFill.style.background = color;
+            }
+
+            function handleModalConfirm() {
+                if (!modalState) return;
+                const { user, mode, step } = modalState;
+                const pin = pinInput.value.trim();
+                const data = userData[user];
+
+                if (!pin) {
+                    modalError.textContent = 'Please enter a PIN.';
+                    pinInput.classList.add('error');
+                    setTimeout(() => pinInput.classList.remove('error'), 500);
+                    return;
+                }
+
+                if (mode === 'create') {
+                    if (pin.length < 4) {
+                        modalError.textContent = 'PIN must be at least 4 digits.';
+                        pinInput.classList.add('error');
+                        setTimeout(() => pinInput.classList.remove('error'), 500);
+                        return;
+                    }
+                    if (!/^\d+$/.test(pin)) {
+                        modalError.textContent = 'PIN should contain only digits.';
+                        pinInput.classList.add('error');
+                        setTimeout(() => pinInput.classList.remove('error'), 500);
+                        return;
+                    }
+                    if (modalState.step === 'enter') {
+                        // Ask to confirm
+                        modalState.newPin = pin;
+                        modalState.step = 'confirm';
+                        pinInput.value = '';
+                        modalError.textContent = '';
+                        modalHint.textContent = 'Re-enter your new PIN to confirm.';
+                        modalConfirm.textContent = 'Confirm PIN';
+                        pinInput.placeholder = 'Confirm new PIN';
+                        pinStrength.style.display = 'none';
+                        pinInput.focus();
+                        return;
+                    } else if (modalState.step === 'confirm') {
+                        if (pin !== modalState.newPin) {
+                            modalError.textContent = 'PINs do not match. Try again.';
+                            pinInput.classList.add('error');
+                            setTimeout(() => pinInput.classList.remove('error'), 500);
+                            modalState.step = 'enter';
+                            modalState.newPin = null;
+                            pinInput.value = '';
+                            modalHint.textContent = 'Set a 4–8 digit PIN to protect your time.';
+                            modalConfirm.textContent = 'Set PIN';
+                            pinStrength.style.display = 'block';
+                            updatePinStrength('');
+                            pinInput.placeholder = 'New PIN (4–8 digits)';
+                            pinInput.focus();
+                            return;
+                        }
+                        // PIN confirmed — save it and reset
+                        const salt = generateSalt();
+                        const pinHash = hashPin(pin, salt);
+                        userData[user].pinHash = pinHash;
+                        userData[user].salt = salt;
+                        userData[user].seconds = 0;
+                        userData[user].tampered = false;
+                        saveUserData(user);
+                        updateDisplay(user);
+                        updateCardStates();
+                        showToast(`${user === USER_A ? 'Alpha' : 'Beta'}: PIN set & time reset.`);
+                        closeModal();
+                    }
+                } else if (mode === 'verify') {
+                    const expectedHash = hashPin(pin, data.salt);
+                    if (expectedHash !== data.pinHash) {
+                        modalError.textContent = 'Incorrect PIN. Try again.';
+                        pinInput.classList.add('error');
+                        setTimeout(() => pinInput.classList.remove('error'), 500);
+                        pinInput.value = '';
+                        pinInput.focus();
+                        return;
+                    }
+                    // PIN correct — reset time
+                    userData[user].seconds = 0;
+                    userData[user].tampered = false;
+                    saveUserData(user);
+                    updateDisplay(user);
+                    updateCardStates();
+                    showToast(`${user === USER_A ? 'Alpha' : 'Beta'}: Time reset successfully.`);
+                    closeModal();
+                } else if (mode === 'change') {
+                    if (step === 'old') {
+                        const expectedHash = hashPin(pin, data.salt);
+                        if (expectedHash !== data.pinHash) {
+                            modalError.textContent = 'Incorrect current PIN.';
+                            pinInput.classList.add('error');
+                            setTimeout(() => pinInput.classList.remove('error'), 500);
+                            pinInput.value = '';
+                            pinInput.focus();
+                            return;
+                        }
+                        // Old PIN correct — now ask for new
+                        modalState.step = 'new';
+                        modalState.oldPinHash = data.pinHash;
+                        pinInput.value = '';
+                        modalError.textContent = '';
+                        modalHint.textContent = 'Enter your new PIN (4–8 digits).';
+                        modalConfirm.textContent = 'Update PIN';
+                        modalConfirm.className = 'btn-primary';
+                        pinInput.placeholder = 'New PIN (4–8 digits)';
+                        pinStrength.style.display = 'block';
+                        updatePinStrength('');
+                        modalChangePin.style.display = 'none';
+                        pinInput.focus();
+                        return;
+                    } else if (step === 'new') {
+                        if (pin.length < 4 || !/^\d+$/.test(pin)) {
+                            modalError.textContent = 'PIN must be 4–8 digits.';
+                            pinInput.classList.add('error');
+                            setTimeout(() => pinInput.classList.remove('error'), 500);
+                            return;
+                        }
+                        const salt = generateSalt();
+                        const newPinHash = hashPin(pin, salt);
+                        userData[user].pinHash = newPinHash;
+                        userData[user].salt = salt;
+                        userData[user].tampered = false;
+                        saveUserData(user);
+                        updateDisplay(user);
+                        showToast(`${user === USER_A ? 'Alpha' : 'Beta'}: PIN updated.`);
+                        closeModal();
+                    }
+                }
+            }
+
+            function handleChangePinRequest() {
+                if (!modalState) return;
+                const { user } = modalState;
+                // Close current modal and open change flow
+                closeModal();
+                setTimeout(() => openModal(user, 'change'), 200);
+            }
+
+            // ──────────────────────────────────────
+            // Toast
+            // ──────────────────────────────────────
+            function showToast(message, isWarning = false) {
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toast.textContent = message;
+                toast.className = 'toast show' + (isWarning ? ' warn' : '');
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show', 'warn');
+                    toastTimeout = null;
+                }, 2200);
+            }
+
+            // ──────────────────────────────────────
+            // Visibility API — pause when hidden
+            // ──────────────────────────────────────
+            function handleVisibilityChange() {
+                if (document.hidden) {
+                    // Page hidden — stop ticking
+                    stopTickInterval();
+                    // Keep activeUser in memory; sessionStorage already has it
+                } else {
+                    // Page visible again — resume if there was an active user
+                    const storedActive = sessionStorage.getItem('dualTracker_activeUser');
+                    if (storedActive && (storedActive === USER_A || storedActive === USER_B)) {
+                        if (activeUser !== storedActive) {
+                            activeUser = storedActive;
+                            updateCardStates();
+                        }
+                        startTickInterval();
+                    } else if (activeUser) {
+                        startTickInterval();
+                    }
+                }
+            }
+
+            // ──────────────────────────────────────
+            // Event listeners
+            // ──────────────────────────────────────
+            toggleA.addEventListener('click', () => handleToggle(USER_A));
+            toggleB.addEventListener('click', () => handleToggle(USER_B));
+            resetA.addEventListener('click', () => handleResetRequest(USER_A));
+            resetB.addEventListener('click', () => handleResetRequest(USER_B));
+
+            modalCancel.addEventListener('click', closeModal);
+            modalConfirm.addEventListener('click', handleModalConfirm);
+            modalChangePin.addEventListener('click', handleChangePinRequest);
+
+            // Close modal on overlay click
+            modalOverlay.addEventListener('click', (e) => {
+                if (e.target === modalOverlay) closeModal();
+            });
+
+            // Keyboard: Enter to confirm, Escape to cancel
+            pinInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleModalConfirm();
+                } else if (e.key === 'Escape') {
+                    closeModal();
+                }
+            });
+
+            // Live PIN strength for create mode
+            pinInput.addEventListener('input', () => {
+                if (modalState && modalState.mode === 'create' && modalState.step === 'enter') {
+                    updatePinStrength(pinInput.value);
+                }
+                if (modalState && modalState.mode === 'change' && modalState.step === 'new') {
+                    updatePinStrength(pinInput.value);
+                }
+                modalError.textContent = '';
+                pinInput.classList.remove('error');
+            });
+
+            // Visibility change
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+
+            // Before unload — save everything
+            window.addEventListener('beforeunload', () => {
+                finalizeTick();
+                saveAllData();
+                if (activeUser) {
+                    sessionStorage.setItem('dualTracker_activeUser', activeUser);
+                }
+            });
+
+            // Prevent accidental zoom on double-tap (iOS)
+            document.addEventListener('dblclick', function(e) {
+                if (e.target.closest('button') || e.target.closest('input')) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            // ──────────────────────────────────────
+            // Initialization
+            // ──────────────────────────────────────
+            function init() {
+                loadAllData();
+                updateAllDisplays();
+                // Never auto-resume tracking on page load
+                activeUser = null;
+                sessionStorage.removeItem('dualTracker_activeUser');
+                updateCardStates();
+                stopTickInterval();
+
+                // If data was tampered, show a toast
+                if (userData[USER_A].tampered) {
+                    showToast('⚠ User Alpha data integrity issue detected.', true);
+                }
+                if (userData[USER_B].tampered) {
+                    showToast('⚠ User Beta data integrity issue detected.', true);
+                }
+            }
+
+            init();
+
+            // ──────────────────────────────────────
+            // Public API for debugging / extension
+            // ──────────────────────────────────────
+            window.DualTracker = {
+                getState: () => ({
+                    activeUser,
+                    userData: { ...userData },
+                }),
+                resetAll: (masterKey) => {
+                    // Emergency reset — requires a master key set in code
+                    const MASTER_RESET_KEY = 'dual_reset_2024';
+                    if (masterKey === MASTER_RESET_KEY) {
+                        stopTickInterval();
+                        activeUser = null;
+                        sessionStorage.removeItem('dualTracker_activeUser');
+                        [USER_A, USER_B].forEach(u => {
+                            Object.keys(localStorage).forEach(key => {
+                                if (key.startsWith(STORAGE_PREFIX + u)) {
+                                    localStorage.removeItem(key);
+                                }
+                            });
+                            userData[u] = { seconds: 0, pinHash: null, salt: null, tampered: false,
+                                checksum: null };
+                        });
+                        updateAllDisplays();
+                        updateCardStates();
+                        return true;
+                    }
+                    return false;
+                },
+                exportData: () => {
+                    return {
+                        userA: { ...userData[USER_A] },
+                        userB: { ...userData[USER_B] },
+                        exportedAt: new Date().toISOString(),
+                    };
+                },
+            };
+
+            console.log('%c⏱️ Dual User Time Tracker Ready %c| %cActive: None %c| Storage: localStorage',
+                'font-weight:bold;color:#58a6ff;',
+                '',
+                'color:#8b949e;',
+                'color:#3fb950;');
+            console.log('%c🔒 PIN-protected resets enabled. %cTamper detection active.',
+                'color:#f0883e;', 'color:#8b949e;');
+        })();
+    </script>
+</body>
+</html>
